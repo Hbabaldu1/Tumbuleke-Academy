@@ -1,0 +1,27 @@
+import { redirect } from "next/navigation";
+import AppShell from "@/components/app-shell";
+import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { saveProfileAction, savePreferencesAction, saveObjectivesAction, enrolAction, finishOnboardingAction } from "@/app/actions/student";
+
+export default async function OnboardingPage() {
+  const user = await requireUser();
+  const [profile, preferences, objectives, courses, progress] = await Promise.all([
+    db.studentProfile.findUnique({ where: { userId: user.id } }),
+    db.learningPreferences.findUnique({ where: { userId: user.id } }),
+    db.learningObjective.findMany({ where: { userId: user.id } }),
+    db.course.findMany({ where: { status: "PUBLISHED", enrollmentOpen: true }, include: { category: true }, orderBy: { title: "asc" } }),
+    db.onboardingProgress.findUnique({ where: { userId: user.id } }),
+  ]);
+  const step = progress?.completed ? 7 : Math.max(1, progress?.currentStep ?? 1);
+  const name = profile ? `${profile.firstName} ${profile.lastName}` : user.studentId;
+  return <AppShell name={name} studentId={user.studentId}><div className="wizard"><div className="steps">{[1,2,3,4,5,6,7].map((item) => <span key={item} className={`step ${item <= step ? "active" : ""}`} />)}</div><div className="page-heading"><div><span className="badge">Step {step} of 7</span><h1>{["Welcome","Complete your profile","Learning preferences","Educational objectives","Discover courses","Orientation","Complete"][step-1]}</h1></div></div>
+  {step === 1 && <section className="card"><h2>Welcome to Tumbuleke Academy</h2><p>Learn practical skills, follow your progress and build toward your goals.</p><p><strong>Your student ID:</strong> {user.studentId}</p><form action={async () => { "use server"; const u = await requireUser(); await db.onboardingProgress.update({ where: { userId:u.id }, data:{ currentStep:2 } }); redirect("/onboarding"); }}><button className="btn">Continue</button></form></section>}
+  {step === 2 && <form className="card" action={saveProfileAction}><div className="form-grid"><div className="field"><label>First name</label><input name="firstName" defaultValue={profile?.firstName ?? ""} required /></div><div className="field"><label>Middle name</label><input name="middleName" defaultValue={profile?.middleName ?? ""} /></div><div className="field"><label>Last name</label><input name="lastName" defaultValue={profile?.lastName ?? ""} required /></div><div className="field"><label>State</label><input name="state" defaultValue={profile?.state ?? ""} /></div><div className="field full"><label>Local Government Area</label><input name="localGovernmentArea" defaultValue={profile?.localGovernmentArea ?? ""} /></div></div><div className="form-actions"><button className="btn">Save profile</button></div></form>}
+  {step === 3 && <form className="card" action={savePreferencesAction}><div className="form-grid"><div className="field full"><label>Learning interests</label><textarea name="interests" defaultValue={preferences?.interests ?? ""} required /></div><div className="field"><label>Preferred language</label><input name="preferredLanguage" defaultValue={preferences?.preferredLanguage ?? "English"} required /></div><div className="field"><label>Learning level</label><select name="level" defaultValue={preferences?.level ?? "Beginner"}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div><div className="field full"><label>Preferred format</label><select name="preferredFormat" defaultValue={preferences?.preferredFormat ?? "Self-paced"}><option>Self-paced</option><option>Live sessions</option><option>Blended</option></select></div></div><div className="form-actions"><button className="btn">Save preferences</button></div></form>}
+  {step === 4 && <form className="card" action={saveObjectivesAction}><div className="field"><label>What do you want to achieve at Tumbuleke Academy?</label><textarea name="objective" defaultValue={objectives[0]?.objective ?? ""} required /></div><div className="form-actions"><button className="btn">Save objectives</button></div></form>}
+  {step === 5 && <section className="card-grid">{courses.length ? courses.map((course) => <article className="card" key={course.id}><span className="badge">{course.level}</span><h3>{course.title}</h3><p className="muted">{course.description}</p><p><strong>Duration:</strong> {course.duration ?? "Not specified"}</p><p><strong>Requirements:</strong> {course.prerequisites ?? "No prerequisites"}</p><form action={enrolAction}><input type="hidden" name="courseId" value={course.id}/><button className="btn">Enrol</button></form></article>) : <div className="empty">No courses are available yet.</div>}</section>}
+  {step === 6 && <section className="card"><h2>Your dashboard and learning tools</h2><p>Use your dashboard for course progress, materials, activities and assessments. Certificates appear when a course provides them. The future AI Tutor and personalised recommendations will use your approved learning context.</p><form action={async () => { "use server"; const u = await requireUser(); await db.onboardingProgress.update({ where:{userId:u.id}, data:{currentStep:7} }); redirect("/onboarding"); }}><button className="btn">Continue</button></form></section>}
+  {step === 7 && <section className="card"><h2>You are ready</h2><p>Your profile and learning preferences have been saved.</p><form action={finishOnboardingAction}><button className="btn">Go to dashboard</button></form></section>}
+  </div></AppShell>;
+}
