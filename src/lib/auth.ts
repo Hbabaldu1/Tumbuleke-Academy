@@ -1,16 +1,10 @@
 import "server-only";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
 import { db } from "./db";
+import { createSessionToken, hashSessionToken, resolveSessionToken } from "./session-token";
 
 const SESSION_COOKIE = "tumbuleke_session";
-
-function secret() {
-  const value = process.env.SESSION_SECRET;
-  if (!value || value.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
-  return new TextEncoder().encode(value);
-}
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -21,9 +15,9 @@ export async function verifyPassword(password: string, hash: string) {
 }
 
 export async function createSession(userId: string) {
-  const token = await new SignJWT({ sub: userId }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("7d").sign(secret());
+  const token = createSessionToken();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await db.session.create({ data: { userId, tokenHash: await hashPassword(token), expiresAt } });
+  await db.session.create({ data: { userId, tokenHash: hashSessionToken(token), expiresAt } });
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", expires: expiresAt, path: "/" });
 }
@@ -32,28 +26,25 @@ export async function destroySession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (token) {
-    try {
-      const { payload } = await jwtVerify(token, secret());
-      if (payload.sub) {
-        const sessions = await db.session.findMany({ where: { userId: payload.sub } });
-        for (const session of sessions) {
-          if (await verifyPassword(token, session.tokenHash)) await db.session.delete({ where: { id: session.id } });
-        }
-      }
-    } catch {
-      // The cookie is already discarded below, even if it is malformed or expired.
-    }
+    await db.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
   }
   cookieStore.delete(SESSION_COOKIE);
+}
+
+export async function revokeAllSessions(userId: string) {
+  await db.session.deleteMany({ where: { userId } });
 }
 
 export async function getSession() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret());
-    if (!payload.sub) return null;
-    const user = await db.user.findUnique({ where: { id: payload.sub }, include: { roles: true, profile: true, onboarding: true } });
+    const session = await resolveSessionToken(token, (tokenHash) => db.session.findUnique({
+      where: { tokenHash },
+      include: { user: { include: { roles: true, profile: true, onboarding: true } } },
+    }));
+    if (!session) return null;
+    const user = session.user;
     if (!user || user.status === "SUSPENDED") return null;
     return user;
   } catch {
