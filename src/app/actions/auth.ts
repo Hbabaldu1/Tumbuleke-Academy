@@ -1,12 +1,21 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { z } from "zod";
+import { headers } from "next/headers";
+import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { createSession, destroySession, hashPassword, normalizePhone, verifyPassword } from "@/lib/auth";
 import { loginSchema, registrationSchema } from "@/lib/validation";
-import { checkLoginRateLimit } from "@/lib/rate-limit";
+import { consumeRateLimits } from "@/lib/rate-limit";
+import { deliverPhoneCode } from "@/lib/delivery";
+import { verificationTokenHash } from "@/lib/verification-token";
+
+const PRIVACY_NOTICE_VERSION = "2026-01";
+
+async function requestIp() {
+  const requestHeaders = await headers();
+  return requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ?? requestHeaders.get("x-real-ip") ?? "unknown";
+}
 
 function generateStudentId() {
   const year = new Date().getFullYear();
@@ -52,17 +61,21 @@ export async function registerAction(formData: FormData) {
         digitalLiteracyLevel: data.digitalLiteracyLevel || null,
       } },
       onboarding: { create: { currentStep: 1 } },
+      privacyConsents: { create: { noticeVersion: PRIVACY_NOTICE_VERSION } },
     }
   });
+  const code = String(randomInt(100000, 1000000));
+  await db.accountVerification.create({ data: { userId: user.id, type: "PHONE", tokenHash: verificationTokenHash(user.id, code), expiresAt: new Date(Date.now() + 10 * 60 * 1000), lastSentAt: new Date() } });
   await db.auditLog.create({ data: { actorId: user.id, action: "STUDENT_REGISTERED", entityType: "User", entityId: user.id } });
+  await deliverPhoneCode(phone, code);
   await createSession(user.id);
-  redirect("/onboarding");
+  redirect("/verify-phone");
 }
 
 export async function loginAction(formData: FormData) {
   const raw = Object.fromEntries(formData.entries());
   const rateKey = String(raw.identifier ?? "unknown").toLowerCase();
-  if (!checkLoginRateLimit(rateKey)) return { ok: false as const, message: "Too many attempts. Try again after 15 minutes." };
+  if (!await consumeRateLimits("login", rateKey, await requestIp(), 8, 15 * 60 * 1000)) return { ok: false as const, message: "Too many attempts. Try again after 15 minutes." };
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) return { ok: false as const, message: "Enter your student ID, email or phone number and password." };
   const identifier = parsed.data.identifier;
@@ -71,6 +84,7 @@ export async function loginAction(formData: FormData) {
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) return { ok: false as const, message: "Invalid login details." };
   if (user.status === "SUSPENDED") return { ok: false as const, message: "This account is suspended. Contact an academy administrator." };
   await createSession(user.id);
+  if (!user.phoneVerified) redirect("/verify-phone");
   redirect("/dashboard");
 }
 

@@ -11,7 +11,7 @@ export default function RegisterForm() {
   <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" required /></div>
   <div className="field"><label htmlFor="middleName">Middle name (optional)</label><input id="middleName" name="middleName" /></div>
   <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" required /></div>
-  <div className="field"><label htmlFor="dateOfBirth">Date of birth (optional)</label><input id="dateOfBirth" name="dateOfBirth" type="date" /></div>
+  <div className="field"><label htmlFor="dateOfBirth">Date of birth</label><input id="dateOfBirth" name="dateOfBirth" type="date" required /></div>
   <div className="field"><label htmlFor="gender">Gender (optional)</label><select id="gender" name="gender"><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Non-binary</option><option>Other</option></select></div>
   <div className="field"><label htmlFor="phone">Phone number</label><input id="phone" name="phone" type="tel" placeholder="08012345678" required /></div>
   <div className="field"><label htmlFor="email">Email (optional)</label><input id="email" name="email" type="email" /></div>
@@ -23,6 +23,7 @@ export default function RegisterForm() {
   <div className="field"><label htmlFor="currentEducationalStatus">Current educational status (optional)</label><input id="currentEducationalStatus" name="currentEducationalStatus" /></div>
   <div className="field full"><label htmlFor="digitalLiteracyLevel">Digital literacy level (optional)</label><select id="digitalLiteracyLevel" name="digitalLiteracyLevel"><option value="">Select level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
   <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={10} required /></div>
-  <div className="field"><label htmlFor="passwordConfirmation">Confirm password</label><input id="passwordConfirmation" name="passwordConfirmation" type="password" required /></div>
+  <div className="field"><label htmlFor="passwordConfirmation">Confirm password</label><input id="passwordConfirmation" name="passwordConfirmation" type="password" minLength={10} required /></div>
+  <div className="field full"><label><input type="checkbox" name="privacyConsent" required /> I have read and agree to the Tumbuleke Academy privacy notice. Registration is currently limited to adults aged 18 and over.</label></div>
   </div><div className="form-actions"><a className="btn secondary" href="/login">Sign in</a><button className="btn" disabled={pending}>{pending ? "Creating..." : "Create account"}</button></div></form>;
 }

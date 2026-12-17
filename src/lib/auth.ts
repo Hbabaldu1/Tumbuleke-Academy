@@ -55,6 +55,7 @@ export async function getSession() {
 export async function requireUser() {
   const user = await getSession();
   if (!user) throw new Error("UNAUTHENTICATED");
+  if (!user.phoneVerified && user.roles.some((role) => role.role === "STUDENT")) throw new Error("PHONE_UNVERIFIED");
   return user;
 }
 
