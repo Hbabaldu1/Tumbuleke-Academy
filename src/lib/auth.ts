@@ -1,6 +1,7 @@
 import "server-only";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "./db";
 import { createSessionToken, hashSessionToken, resolveSessionToken } from "./session-token";
 
@@ -54,15 +55,15 @@ export async function getSession() {
 
 export async function requireUser() {
   const user = await getSession();
-  if (!user) throw new Error("UNAUTHENTICATED");
-  if (!user.phoneVerified && user.roles.some((role) => role.role === "STUDENT")) throw new Error("PHONE_UNVERIFIED");
+  if (!user) redirect("/login");
+  if (!user.phoneVerified && user.roles.some((role) => role.role === "STUDENT")) redirect("/verify-phone");
   return user;
 }
 
 export async function requireRole(roles: ("SUPER_ADMIN" | "ACADEMY_ADMIN" | "INSTRUCTOR" | "STUDENT")[]) {
   const user = await requireUser();
   const userRoles = user.roles.map((role) => role.role);
-  if (!roles.some((role) => userRoles.includes(role))) throw new Error("FORBIDDEN");
+  if (!roles.some((role) => userRoles.includes(role))) redirect("/dashboard");
   return user;
 }
 

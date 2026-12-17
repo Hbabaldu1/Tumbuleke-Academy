@@ -31,8 +31,9 @@ export async function registerAction(formData: FormData) {
   }
   const data = parsed.data;
   const phone = normalizePhone(data.phone);
+  const email = data.email?.trim().toLowerCase() || null;
   if (phone.length < 10) return { ok: false as const, message: "Enter a valid phone number." };
-  const existing = await db.user.findFirst({ where: { OR: [{ phone }, ...(data.email ? [{ email: data.email }] : [])] } });
+  const existing = await db.user.findFirst({ where: { OR: [{ phone }, ...(email ? [{ email }] : [])] } });
   if (existing) return { ok: false as const, message: "An account already exists for this email or phone number." };
 
   let studentId = generateStudentId();
@@ -41,7 +42,7 @@ export async function registerAction(formData: FormData) {
   const user = await db.user.create({
     data: {
       studentId,
-      email: data.email || null,
+      email,
       phone,
       whatsapp: data.whatsapp ? normalizePhone(data.whatsapp) : null,
       passwordHash: await hashPassword(data.password),
@@ -80,7 +81,8 @@ export async function loginAction(formData: FormData) {
   if (!parsed.success) return { ok: false as const, message: "Enter your student ID, email or phone number and password." };
   const identifier = parsed.data.identifier;
   const phoneCandidate = identifier.includes("@") || identifier.startsWith("TA-") ? null : normalizePhone(identifier);
-  const user = await db.user.findFirst({ where: { OR: [{ studentId: identifier }, { email: identifier }, ...(phoneCandidate ? [{ phone: phoneCandidate }] : [])] } });
+  const emailCandidate = identifier.includes("@") ? identifier.toLowerCase() : identifier;
+  const user = await db.user.findFirst({ where: { OR: [{ studentId: identifier }, { email: emailCandidate }, ...(phoneCandidate ? [{ phone: phoneCandidate }] : [])] } });
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) return { ok: false as const, message: "Invalid login details." };
   if (user.status === "SUSPENDED") return { ok: false as const, message: "This account is suspended. Contact an academy administrator." };
   await createSession(user.id);

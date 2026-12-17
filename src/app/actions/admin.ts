@@ -101,9 +101,11 @@ export async function adminEnrolStudentAction(formData: FormData) {
 export async function cancelEnrollmentAction(formData: FormData) {
   const admin = await requireRole(["SUPER_ADMIN", "ACADEMY_ADMIN"]);
   const enrollmentId = String(formData.get("enrollmentId") ?? "");
+  const existing = await db.courseEnrollment.findUnique({ where: { id: enrollmentId }, select: { id: true } });
+  if (!existing) throw new Error("The enrolment does not exist.");
   const enrollment = await db.courseEnrollment.updateMany({ where: { id: enrollmentId, status: { in: ["ACTIVE", "PENDING"] } }, data: { status: "CANCELLED" } });
   if (enrollment.count !== 1) throw new Error("The enrolment is not active or no longer exists.");
-  await db.auditLog.create({ data: { actorId: admin.id, action: "ENROLLMENT_CANCELLED", entityType: "CourseEnrollment", entityId: enrollment.id } });
+  await db.auditLog.create({ data: { actorId: admin.id, action: "ENROLLMENT_CANCELLED", entityType: "CourseEnrollment", entityId: existing.id } });
   revalidatePath("/admin/enrollments");
   revalidatePath("/dashboard");
 }

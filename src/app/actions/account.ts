@@ -50,16 +50,18 @@ export async function verifyPhoneAction(formData: FormData) {
   const now = new Date();
   const record = await db.accountVerification.findFirst({ where: { userId: user.id, type: "PHONE", usedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, orderBy: { createdAt: "desc" } });
   if (!record || !safeHashEqual(record.tokenHash, verificationTokenHash(user.id, code))) {
-    if (record) await db.accountVerification.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
+    if (record) await db.accountVerification.updateMany({ where: { id: record.id, usedAt: null, attempts: { lt: 5 } }, data: { attempts: { increment: 1 } } });
     return { ok: false as const, message: "The code is invalid or expired." };
   }
-  const marked = await db.accountVerification.updateMany({ where: { id: record.id, usedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, data: { usedAt: now } });
-  if (marked.count !== 1) return { ok: false as const, message: "The code is invalid or expired." };
-  await db.$transaction([
-    db.user.update({ where: { id: user.id }, data: { phoneVerified: true } }),
-    db.accountVerification.updateMany({ where: { userId: user.id, type: "PHONE", id: { not: record.id }, usedAt: null }, data: { usedAt: now } }),
-    db.auditLog.create({ data: { actorId: user.id, action: "PHONE_VERIFIED", entityType: "User", entityId: user.id } }),
-  ]);
+  const marked = await db.$transaction(async (transaction) => {
+    const claimed = await transaction.accountVerification.updateMany({ where: { id: record.id, usedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, data: { usedAt: now } });
+    if (claimed.count !== 1) return false;
+    await transaction.user.update({ where: { id: user.id }, data: { phoneVerified: true } });
+    await transaction.accountVerification.updateMany({ where: { userId: user.id, type: "PHONE", id: { not: record.id }, usedAt: null }, data: { usedAt: now } });
+    await transaction.auditLog.create({ data: { actorId: user.id, action: "PHONE_VERIFIED", entityType: "User", entityId: user.id } });
+    return true;
+  });
+  if (!marked) return { ok: false as const, message: "The code is invalid or expired." };
   redirect("/onboarding");
 }
 

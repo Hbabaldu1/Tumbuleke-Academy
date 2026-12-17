@@ -2,11 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { createSession, hashPassword, requireUser, revokeAllSessions, verifyPassword } from "@/lib/auth";
+import { createSession, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { passwordSchema, preferencesSchema } from "@/lib/validation";
 
 export async function saveProfileAction(formData: FormData) {
   const user = await requireUser();
+  const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
+  if (progress?.currentStep !== 2) throw new Error("Profile is not the current onboarding step.");
   const firstName = String(formData.get("firstName") ?? "").trim();
   const middleName = String(formData.get("middleName") ?? "").trim();
   const lastName = String(formData.get("lastName") ?? "").trim();
@@ -18,6 +20,8 @@ export async function saveProfileAction(formData: FormData) {
 
 export async function savePreferencesAction(formData: FormData) {
   const user = await requireUser();
+  const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
+  if (progress?.currentStep !== 3) throw new Error("Preferences are not the current onboarding step.");
   const parsed = preferencesSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) throw new Error("Please complete all learning preference fields.");
   await db.learningPreferences.upsert({ where: { userId: user.id }, update: parsed.data, create: { userId: user.id, ...parsed.data } });
@@ -27,6 +31,8 @@ export async function savePreferencesAction(formData: FormData) {
 
 export async function saveObjectivesAction(formData: FormData) {
   const user = await requireUser();
+  const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
+  if (progress?.currentStep !== 4) throw new Error("Objectives are not the current onboarding step.");
   const objective = String(formData.get("objective") ?? "").trim();
   if (objective.length < 5) throw new Error("Describe at least one learning objective.");
   await db.learningObjective.deleteMany({ where: { userId: user.id } });
@@ -47,6 +53,8 @@ export async function enrolAction(formData: FormData) {
 
 export async function finishOnboardingAction() {
   const user = await requireUser();
+  const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
+  if (progress?.currentStep !== 7) throw new Error("Complete the onboarding steps before finishing.");
   await db.onboardingProgress.update({ where: { userId: user.id }, data: { completed: true, completedAt: new Date(), currentStep: 7 } });
   await db.user.update({ where: { id: user.id }, data: { status: "ACTIVE" } });
   redirect("/dashboard");

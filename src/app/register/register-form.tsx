@@ -24,6 +24,6 @@ export default function RegisterForm() {
   <div className="field full"><label htmlFor="digitalLiteracyLevel">Digital literacy level (optional)</label><select id="digitalLiteracyLevel" name="digitalLiteracyLevel"><option value="">Select level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
   <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={10} required /></div>
   <div className="field"><label htmlFor="passwordConfirmation">Confirm password</label><input id="passwordConfirmation" name="passwordConfirmation" type="password" minLength={10} required /></div>
-  <div className="field full"><label><input type="checkbox" name="privacyConsent" required /> I have read and agree to the Tumbuleke Academy privacy notice. Registration is currently limited to adults aged 18 and over.</label></div>
+  <div className="field full"><label><input type="checkbox" name="privacyConsent" required /> I have read and agree to the <a href="/privacy">Tumbuleke Academy privacy notice</a>. Registration is currently limited to adults aged 18 and over.</label></div>
   </div><div className="form-actions"><a className="btn secondary" href="/login">Sign in</a><button className="btn" disabled={pending}>{pending ? "Creating..." : "Create account"}</button></div></form>;
 }
