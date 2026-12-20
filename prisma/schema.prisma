@@ -62,6 +62,8 @@ model User {
   learningObjectives LearningObjective[]
   learningPreferences LearningPreferences?
   privacyConsents PrivacyConsent[]
+  @@index([status, createdAt])
+  @@index([phoneVerified, status])
 }
 
 model UserRole {
@@ -162,6 +164,7 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
+  @@index([expiresAt, usedAt])
 }
 
 model Session {
@@ -172,6 +175,7 @@ model Session {
   createdAt DateTime @default(now())
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model CourseCategory {

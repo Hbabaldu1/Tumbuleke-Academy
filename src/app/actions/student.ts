@@ -46,7 +46,9 @@ export async function enrolAction(formData: FormData) {
   const courseId = String(formData.get("courseId") ?? "");
   const course = await db.course.findUnique({ where: { id: courseId } });
   if (!course || course.status !== "PUBLISHED" || !course.enrollmentOpen) throw new Error("This course is not available for enrolment.");
-  await db.courseEnrollment.upsert({ where: { userId_courseId: { userId: user.id, courseId } }, update: { status: "ACTIVE" }, create: { userId: user.id, courseId, status: "ACTIVE" } });
+  const existing = await db.courseEnrollment.findUnique({ where: { userId_courseId: { userId: user.id, courseId } } });
+  if (existing) throw new Error("You already have an enrolment record for this course.");
+  await db.courseEnrollment.create({ data: { userId: user.id, courseId, status: "ACTIVE" } });
   await db.auditLog.create({ data: { actorId: user.id, action: "COURSE_ENROLLED", entityType: "Course", entityId: courseId } });
   redirect("/onboarding");
 }
