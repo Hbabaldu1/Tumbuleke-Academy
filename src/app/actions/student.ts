@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { passwordSchema, preferencesSchema } from "@/lib/validation";
+import { canUseOnboardingAction, nextOnboardingStep } from "@/lib/onboarding-state";
 
 export async function saveProfileAction(formData: FormData) {
   const user = await requireUser();
@@ -65,8 +66,8 @@ export async function finishOnboardingAction() {
 export async function advanceOnboardingAction() {
   const user = await requireUser();
   const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
-  if (!progress || progress.currentStep !== 5) throw new Error("Course discovery is not the current onboarding step.");
-  await db.onboardingProgress.update({ where: { userId: user.id }, data: { currentStep: 6 } });
+  if (!progress || progress.currentStep !== 5 || !canUseOnboardingAction(progress.currentStep, progress.completed, "continue")) throw new Error("Course discovery is not the current onboarding step.");
+  await db.onboardingProgress.update({ where: { userId: user.id }, data: { currentStep: nextOnboardingStep(progress.currentStep, "continue") } });
   redirect("/onboarding");
 }
 
@@ -74,15 +75,16 @@ export async function backOnboardingAction() {
   const user = await requireUser();
   const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
   if (!progress || progress.completed) redirect("/dashboard");
-  await db.onboardingProgress.update({ where: { userId: user.id }, data: { currentStep: Math.max(1, progress.currentStep - 1) } });
+  if (!canUseOnboardingAction(progress.currentStep, progress.completed, "back")) throw new Error("The onboarding step cannot move backward.");
+  await db.onboardingProgress.update({ where: { userId: user.id }, data: { currentStep: nextOnboardingStep(progress.currentStep, "back") } });
   redirect("/onboarding");
 }
 
 export async function skipOnboardingAction() {
   const user = await requireUser();
   const progress = await db.onboardingProgress.findUnique({ where: { userId: user.id } });
-  if (!progress || ![2, 3, 4].includes(progress.currentStep)) throw new Error("This onboarding step cannot be skipped.");
-  await db.onboardingProgress.update({ where: { userId: user.id }, data: { currentStep: progress.currentStep + 1 } });
+  if (!progress || !canUseOnboardingAction(progress.currentStep, progress.completed, "skip")) throw new Error("This onboarding step cannot be skipped.");
+  await db.onboardingProgress.update({ where: { userId: user.id }, data: { currentStep: nextOnboardingStep(progress.currentStep, "skip") } });
   redirect("/onboarding");
 }
 
