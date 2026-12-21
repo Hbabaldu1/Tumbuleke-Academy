@@ -129,11 +129,12 @@ export async function changePasswordAction(formData: FormData) {
   const confirmation = String(formData.get("passwordConfirmation") ?? "");
   if (!await verifyPassword(currentPassword, user.passwordHash)) throw new Error("Current password is incorrect.");
   if (!passwordSchema.safeParse(newPassword).success || newPassword !== confirmation) throw new Error("The new password does not meet the password policy or does not match.");
-  await db.$transaction(async (transaction) => {
-    await transaction.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(newPassword) } });
-    await transaction.session.deleteMany({ where: { userId: user.id } });
-    await transaction.auditLog.create({ data: { actorId: user.id, action: "PASSWORD_CHANGED", entityType: "User", entityId: user.id } });
-  });
+  const passwordHash = await hashPassword(newPassword);
+  await db.$transaction([
+    db.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    db.session.deleteMany({ where: { userId: user.id } }),
+    db.auditLog.create({ data: { actorId: user.id, action: "PASSWORD_CHANGED", entityType: "User", entityId: user.id } }),
+  ]);
   await createSession(user.id);
   redirect("/profile");
 }

@@ -4,6 +4,11 @@ import { PrismaClient, RoleName } from "@prisma/client";
 const db = new PrismaClient();
 
 async function main() {
+  await db.aIConfiguration.upsert({
+    where: { key: "default" },
+    update: {},
+    create: { key: "default", enabled: true, model: "gemini-2.5-flash", dailyLimit: 30, maxOutputTokens: 800, temperature: 0.5 },
+  });
   const category = await db.courseCategory.upsert({ where: { name: "Digital Skills" }, update: {}, create: { name: "Digital Skills" } });
   await db.course.upsert({
     where: { courseCode: "DIG-101" }, update: {},
