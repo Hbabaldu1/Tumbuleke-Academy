@@ -17,7 +17,7 @@ describe("registration validation", () => {
     expect(parsed.success).toBe(false);
   });
   it("requires privacy consent", () => {
-    const { privacyConsent: _consent, ...withoutConsent } = validRegistration;
+    const withoutConsent = { ...validRegistration, privacyConsent: undefined };
     expect(registrationSchema.safeParse(withoutConsent).success).toBe(false);
   });
 });

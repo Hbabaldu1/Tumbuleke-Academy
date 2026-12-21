@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 
 export default async function AdminPage() {
-  const admin = await requireRole(["SUPER_ADMIN","ACADEMY_ADMIN","INSTRUCTOR"]);
+  await requireRole(["SUPER_ADMIN","ACADEMY_ADMIN","INSTRUCTOR"]);
   const [students, active, suspended, onboarding, courses, enrollments, completedEnrollments] = await Promise.all([
     db.user.count({where:{roles:{some:{role:"STUDENT"}}}}), db.user.count({where:{roles:{some:{role:"STUDENT"}},status:"ACTIVE"}}), db.user.count({where:{roles:{some:{role:"STUDENT"}},status:"SUSPENDED"}}), db.onboardingProgress.count({where:{completed:true}}), db.course.count(), db.courseEnrollment.count(), db.courseEnrollment.count({where:{status:"COMPLETED"}})
   ]);

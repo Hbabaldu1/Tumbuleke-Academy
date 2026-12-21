@@ -2,12 +2,15 @@
 
 import { useActionState } from "react";
 import { registerAction } from "@/app/actions/auth";
-
-const initial = { ok: true as const, message: undefined };
+import { initialRegistrationActionState, type RegistrationActionState } from "@/app/actions/auth-state";
 
 export default function RegisterForm() {
-  const [result, action, pending] = useActionState(async (_state: typeof initial | { ok: false; message: string }, formData: FormData) => registerAction(formData), initial);
-  return <form className="form-card" action={action}><h1>Create your student account</h1><p className="muted">Fields marked as such are optional where indicated.</p>{!result.ok && <p className="notice error">{result.message}</p>}<div className="form-grid">
+  const submitRegistration = async (
+    previousState: RegistrationActionState,
+    formData: FormData,
+  ): Promise<RegistrationActionState> => registerAction(previousState, formData);
+  const [result, action, pending] = useActionState<RegistrationActionState, FormData>(submitRegistration, initialRegistrationActionState);
+  return <form className="form-card" action={action}><h1>Create your student account</h1><p className="muted">Fields marked as such are optional where indicated.</p>{result.status === "error" && <p className="notice error">{result.message}</p>}<div className="form-grid">
   <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" required /></div>
   <div className="field"><label htmlFor="middleName">Middle name (optional)</label><input id="middleName" name="middleName" /></div>
   <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" required /></div>

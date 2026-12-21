@@ -9,6 +9,7 @@ import { loginSchema, registrationSchema } from "@/lib/validation";
 import { consumeRateLimits } from "@/lib/rate-limit";
 import { deliverPhoneCode } from "@/lib/delivery";
 import { verificationTokenHash } from "@/lib/verification-token";
+import type { RegistrationActionState } from "@/app/actions/auth-state";
 
 const PRIVACY_NOTICE_VERSION = "2026-01";
 
@@ -23,18 +24,21 @@ function generateStudentId() {
   return `TA-${year}-${random}`;
 }
 
-export async function registerAction(formData: FormData) {
+export async function registerAction(
+  _previousState: RegistrationActionState,
+  formData: FormData,
+): Promise<RegistrationActionState> {
   const raw = Object.fromEntries(formData.entries());
   const parsed = registrationSchema.safeParse(raw);
   if (!parsed.success) {
-    return { ok: false as const, message: "Please correct the highlighted information.", fieldErrors: parsed.error.flatten().fieldErrors };
+    return { status: "error", message: "Please correct the highlighted information.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
   const data = parsed.data;
   const phone = normalizePhone(data.phone);
   const email = data.email?.trim().toLowerCase() || null;
-  if (phone.length < 10) return { ok: false as const, message: "Enter a valid phone number." };
+  if (phone.length < 10) return { status: "error", message: "Enter a valid phone number." };
   const existing = await db.user.findFirst({ where: { OR: [{ phone }, ...(email ? [{ email }] : [])] } });
-  if (existing) return { ok: false as const, message: "An account already exists for this email or phone number." };
+  if (existing) return { status: "error", message: "An account already exists for this email or phone number." };
 
   let studentId = generateStudentId();
   while (await db.user.findUnique({ where: { studentId } })) studentId = generateStudentId();

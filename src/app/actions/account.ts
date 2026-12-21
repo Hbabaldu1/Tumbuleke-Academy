@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { getSession, hashPassword, normalizePhone, revokeAllSessions } from "@/lib/auth";
+import { getSession, hashPassword, normalizePhone } from "@/lib/auth";
 import { consumeRateLimits } from "@/lib/rate-limit";
 import { deliverPasswordReset, deliverPhoneCode } from "@/lib/delivery";
 import { passwordSchema } from "@/lib/validation";
