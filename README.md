@@ -29,7 +29,10 @@ For production, use `pnpm db:deploy` instead of `db:migrate`, back up the databa
 - `DATABASE_URL`: SQLite or PostgreSQL connection URL.
 - `SESSION_SECRET`: at least 32 random characters.
 - `VERIFICATION_SECRET`: separate secret for phone OTP HMAC hashing.
-- `APP_URL`: application origin used by existing account workflows.\n- `NEXT_PUBLIC_SITE_URL`: canonical public website origin used by metadata, sitemap and robots. Set this to the verified production domain; do not use a temporary preview deployment URL.\n- `GOOGLE_SITE_VERIFICATION`: optional Google Search Console HTML meta verification token.\n- `NEXT_PUBLIC_GA_MEASUREMENT_ID`: reserved GA4 configuration; analytics is not enabled until privacy consent and event handling are implemented.
+- `APP_URL`: application origin used by existing account workflows.
+- `NEXT_PUBLIC_SITE_URL`: canonical public website origin used by metadata, sitemap and robots. Set this to the verified production domain; do not use a temporary preview deployment URL.
+- `GOOGLE_SITE_VERIFICATION`: optional Google Search Console HTML meta verification token.
+- `NEXT_PUBLIC_GA_MEASUREMENT_ID`: reserved GA4 configuration; analytics is not enabled until privacy consent and event handling are implemented.
 - `SMS_PROVIDER`: `development` locally or `twilio` in production.
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`: Twilio production SMS delivery.
 - `RESEND_API_KEY`, `MAIL_FROM`: optional production email recovery delivery.
