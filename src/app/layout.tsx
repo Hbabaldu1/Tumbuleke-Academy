@@ -25,6 +25,7 @@ export const metadata: Metadata = {
     title: "Tumbuleke Academy | Online Learning and Digital Skills",
     description: "Discover online learning opportunities and build your learning journey with Tumbuleke Academy.",
   },
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
   robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
 
