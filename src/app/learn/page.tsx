@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { createMetadata, courseSlug } from "@/lib/seo";
 
-export const metadata: Metadata = createMetadata({
+export const dynamic = "force-dynamic";\n\nexport const metadata: Metadata = createMetadata({
   title: "Explore Online Courses | Tumbuleke Academy",
   description: "Explore published learning opportunities at Tumbuleke Academy. Review course details and register to begin your learning journey.",
   path: "/learn",
