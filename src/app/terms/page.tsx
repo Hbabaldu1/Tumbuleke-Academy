@@ -1,0 +1,9 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { createMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = createMetadata({ title: "Terms and Conditions | Tumbuleke Academy", description: "Read the terms for using Tumbuleke Academy's online learning platform and student services.", path: "/terms" });
+
+export default function TermsPage() {
+  return <main className="shell"><header className="site-header"><Link className="brand" href="/"><span className="brand-mark">TA</span><span>Tumbuleke Academy</span></Link><Link href="/privacy">Privacy notice</Link></header><article className="content"><h1>Terms and Conditions</h1><p>These terms describe basic expectations for using the Tumbuleke Academy online learning platform. The Academy should review and approve this notice for its operating jurisdiction before production launch.</p><h2>Account responsibilities</h2><p>Provide accurate registration information, keep your sign-in credentials private and notify the Academy if you believe your account has been compromised.</p><h2>Learning content</h2><p>Course availability and enrolment are subject to the status displayed by the Academy. Do not copy, redistribute or misuse learning materials without permission from the relevant rights holder.</p><h2>AI Tutor</h2><p>AI Tutor responses are educational assistance only. They may be inaccurate and are not official grades, professional advice, certificates or guarantees of learning outcomes.</p><h2>Acceptable use</h2><p>Do not attempt to access another person&apos;s account, interfere with platform security or submit unlawful, abusive or malicious content.</p><h2>Updates</h2><p>These terms may be updated as the platform develops. Material changes should be communicated to users through an appropriate channel.</p><p>See the <Link href="/privacy">Privacy Notice</Link> for information about account data.</p></article></main>;
+}
