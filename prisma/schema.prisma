@@ -62,6 +62,12 @@ enum StudentActivityType {
   TOPIC_DISCUSSED
 }
 
+enum AIUsageStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id            String   @id @default(cuid())
   studentId     String   @unique
@@ -337,6 +343,7 @@ model AIUsageRecord {
   userId         String
   conversationId String?
   model          String
+  status         AIUsageStatus @default(PENDING)
   promptTokens   Int @default(0)
   outputTokens   Int @default(0)
   createdAt      DateTime @default(now())
@@ -344,6 +351,7 @@ model AIUsageRecord {
   conversation   AIConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   @@index([userId, createdAt])
   @@index([conversationId])
+  @@index([status, createdAt])
 }
 
 model AIInteractionFeedback {
@@ -378,8 +386,11 @@ model AIConfiguration {
   enabled              Boolean @default(true)
   model                String @default("gemini-2.5-flash")
   dailyLimit           Int @default(30)
+  monthlyLimit         Int @default(300)
+  requestsPerMinute    Int @default(6)
   maxOutputTokens      Int @default(800)
   temperature          Float @default(0.5)
+  systemInstruction    String?
   updatedAt            DateTime @updatedAt
   createdAt            DateTime @default(now())
 }

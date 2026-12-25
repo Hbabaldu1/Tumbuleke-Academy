@@ -35,6 +35,10 @@ For production, use `pnpm db:deploy` instead of `db:migrate`, back up the databa
 - `RESEND_API_KEY`, `MAIL_FROM`: optional production email recovery delivery.
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`: production shared login, verification and recovery throttling.
 - `SEED_ADMIN_PHONE`, `SEED_ADMIN_PASSWORD`: optional seeded super-administrator credentials.
+- `GEMINI_API_KEY`: server-only credential for Gemini. Never prefix it with `NEXT_PUBLIC_`.
+- `GEMINI_MODEL`: model name, default `gemini-2.5-flash`.
+- `GEMINI_MAX_OUTPUT_TOKENS`, `GEMINI_TEMPERATURE`: server-side generation defaults.
+- `GEMINI_DAILY_LIMIT`, `GEMINI_MONTHLY_LIMIT`, `GEMINI_REQUESTS_PER_MINUTE`: usage limits when no AIConfiguration row overrides them.
 
 Never use a debug or development SMS adapter in production. Development delivery is not allowed to expose plaintext codes or recovery links in production mode.
 
@@ -51,6 +55,28 @@ Never use a debug or development SMS adapter in production. Development delivery
 - `pnpm db:deploy`: apply committed migrations without creating new ones
 - `pnpm db:seed`: seed the baseline course and optional administrator
 - `pnpm db:studio`: open Prisma Studio
+
+## AI Tutor
+
+The authenticated tutor streams responses from Google's official `@google/genai` SDK on the server. Student prompts, owned conversations, active/completed course enrollment and published course materials are checked before generation. The Gemini key is read only from `GEMINI_API_KEY` and is not included in client bundles, page props or API responses.
+
+Tutor modes are Learn, Practice, Quiz, Explain, Revision and Study Plan. Generated quizzes are practice only and do not award Academy grades or certificates. Conversation history, model usage metadata and observed activity are stored in the Academy database. Activity counters do not imply mastery. Published curriculum material is relevance-ranked from the student's selected enrolled course; if no matching material exists, the tutor must identify its answer as general educational guidance.
+
+Administrators can configure enablement, model, temperature, output budget, approved supplemental instructions and per-student usage limits at `/admin/ai`. The screen displays aggregate usage/error counts only, not conversation transcripts.
+
+Production request rate limiting requires `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Gemini usage limits are configurable through the admin AI policy or the corresponding `GEMINI_*_LIMIT` environment settings. No live Gemini integration test runs unless a key is explicitly supplied.
+
+## Vercel Deployment
+
+1. Provision managed PostgreSQL with automated backups, point-in-time recovery and connection pooling. Do not deploy the local SQLite file as persistent Vercel storage.
+2. Configure all production variables listed above in Vercel Project Settings. Include `DATABASE_URL`, `SESSION_SECRET`, `VERIFICATION_SECRET`, `APP_URL`, Twilio or Resend credentials, Upstash credentials, and `GEMINI_API_KEY`.
+3. Use a unique random secret of at least 32 characters for both session and verification secrets. Never commit `.env` or paste secret values into source control.
+4. Configure the deployment build to run `pnpm install --frozen-lockfile` and `pnpm build`.
+5. Apply committed database migrations from a controlled deployment step with `pnpm db:deploy`; take a backup and test restoration before the first production migration.
+6. Configure a verified SMS provider (`SMS_PROVIDER=twilio`) before accepting registrations. For email recovery, configure `RESEND_API_KEY` and `MAIL_FROM`.
+7. Verify `/api/tutor` after deployment with an authenticated student and confirm streamed events, usage rows, and database connectivity. Never expose the Gemini key to browser code.
+
+Prisma currently targets SQLite for local development. PostgreSQL migration requires updating the Prisma datasource provider and generating/reviewing provider-specific migrations; export/import data only after a rehearsal against a restored backup. It is not performed automatically by this project.
 
 ## Security policy
 
@@ -73,4 +99,7 @@ SQLite remains the development database. PostgreSQL is recommended for productio
 - Profile photographs are modeled but upload storage and restrictions are not implemented.
 - The memory limiter is development-only and resets between processes.
 - Course modules, lessons and assessments are not implemented in Phase 1.
-- No Gemini or AI Tutor functionality is included.
+- Course materials are currently entered as bounded text; PDF ingestion and vector search are not implemented.
+- Tutor output is streamed, but usage/error analytics are aggregate counters and do not provide cost estimates beyond reported token counts.
+- Daily/monthly database counts and shared rate limits guard quota use; deployment must configure Upstash for multi-instance production operation.
+- The Prisma provider remains SQLite until an explicit reviewed PostgreSQL migration is performed.

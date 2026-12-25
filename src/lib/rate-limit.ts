@@ -45,3 +45,9 @@ export async function consumeRateLimits(bucket: string, identifier: string, ip: 
   }
   return keys.map((key) => developmentLimiter.consume(key, limit, windowMs)).every(Boolean);
 }
+
+export async function consumeIdentifierRateLimit(bucket: string, identifier: string, limit: number, windowMs: number) {
+  const key = `${bucket}:id:${sha(identifier.toLowerCase())}`;
+  if (process.env.NODE_ENV === "production") return consumeSharedLimit(key, limit, windowMs);
+  return developmentLimiter.consume(key, limit, windowMs);
+}

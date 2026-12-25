@@ -1,30 +1,35 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 type CourseOption = { id: string; title: string };
 type Message = { id: string; role: "USER" | "ASSISTANT" | "SYSTEM"; content: string };
 type Conversation = { id: string; title: string; mode: string; messages: Message[] };
+type TutorMode = "LEARN" | "PRACTICE" | "QUIZ" | "EXPLAIN" | "REVISION" | "STUDY_PLAN";
 
-const modes = [
+const modes: Array<[TutorMode, string]> = [
   ["LEARN", "Learn"], ["PRACTICE", "Practice"], ["QUIZ", "Quiz"],
   ["EXPLAIN", "Explain"], ["REVISION", "Revision"], ["STUDY_PLAN", "Study plan"],
-] as const;
+];
 
 export default function TutorChat({ courses }: { courses: CourseOption[] }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState("");
   const [courseId, setCourseId] = useState(courses[0]?.id ?? "");
-  const [mode, setMode] = useState<(typeof modes)[number][0]>("LEARN");
+  const [mode, setMode] = useState<TutorMode>("LEARN");
   const [messages, setMessages] = useState<Message[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [feedbackSent, setFeedbackSent] = useState(false);
 
   async function loadConversations() {
-    setError("");
     const response = await fetch("/api/tutor/conversations");
-    if (!response.ok) { setError("Tutor conversations could not be loaded."); return; }
+    if (!response.ok) {
+      setError("Tutor conversations could not be loaded.");
+      return;
+    }
     const data = await response.json() as { conversations: Conversation[] };
     setConversations(data.conversations);
   }
@@ -32,44 +37,128 @@ export default function TutorChat({ courses }: { courses: CourseOption[] }) {
   useEffect(() => { void loadConversations(); }, []);
 
   async function sendMessage() {
-    if (!message.trim() || loading) return;
+    const submittedMessage = message.trim();
+    if (!submittedMessage || loading) return;
     setLoading(true);
     setError("");
-    const userMessage: Message = { id: `local-${Date.now()}`, role: "USER", content: message.trim() };
-    setMessages((current) => [...current, userMessage]);
+    const assistantId = `assistant-${Date.now()}`;
+    setMessages((current) => [...current,
+      { id: `user-${Date.now()}`, role: "USER", content: submittedMessage },
+      { id: assistantId, role: "ASSISTANT", content: "" },
+    ]);
     try {
-      const response = await fetch("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: conversationId || undefined, courseId: courseId || undefined, mode, message: message.trim() }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Tutor request failed.");
-      setConversationId(data.conversationId);
-      setMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: "ASSISTANT", content: data.text }]);
+      const response = await fetch("/api/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId: conversationId || undefined, courseId: courseId || undefined, mode, message: submittedMessage }),
+      });
+      if (!response.ok) {
+        const body = await response.json() as { error?: string };
+        throw new Error(body.error || "Tutor request failed.");
+      }
+      if (!response.body) throw new Error("Streaming is unavailable. Retry your message.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let completed = false;
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+        for (const event of events) {
+          const line = event.split("\n").find((item) => item.startsWith("data: "));
+          if (!line) continue;
+          const data = JSON.parse(line.slice(6)) as { delta?: string; done?: boolean; conversationId?: string; error?: string };
+          if (data.error) throw new Error(data.error);
+          if (data.delta) setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + data.delta } : item));
+          if (data.done && data.conversationId) {
+            setConversationId(data.conversationId);
+            completed = true;
+          }
+        }
+        if (done) break;
+      }
+      if (!completed) throw new Error("The tutor response ended unexpectedly. Retry your message.");
       setMessage("");
       await loadConversations();
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Tutor request failed.");
+      setMessages((current) => current.filter((item) => item.id !== assistantId || item.content.length > 0));
     } finally {
       setLoading(false);
     }
   }
 
   async function deleteConversation(id: string) {
-    const response = await fetch("/api/tutor/conversations", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: id }) });
-    if (!response.ok) { setError("Conversation could not be deleted."); return; }
+    const response = await fetch("/api/tutor/conversations", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId: id }),
+    });
+    if (!response.ok) {
+      setError("Conversation could not be deleted.");
+      return;
+    }
     setConversations((current) => current.filter((item) => item.id !== id));
     if (conversationId === id) newConversation();
+  }
+
+  async function sendFeedback(helpful: boolean) {
+    if (!conversationId || feedbackSent) return;
+    const response = await fetch("/api/tutor/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId, helpful }),
+    });
+    if (!response.ok) {
+      setError("Feedback could not be saved.");
+      return;
+    }
+    setFeedbackSent(true);
   }
 
   function openConversation(conversation: Conversation) {
     setConversationId(conversation.id);
     setMessages(conversation.messages);
-    setMode(["LEARN","PRACTICE","QUIZ","EXPLAIN","REVISION","STUDY_PLAN"].includes(conversation.mode) ? conversation.mode as (typeof modes)[number][0] : "LEARN");
+    setMode(modes.find(([value]) => value === conversation.mode)?.[0] ?? "LEARN");
+    setFeedbackSent(false);
   }
 
   function newConversation() {
     setConversationId("");
     setMessages([]);
     setError("");
+    setFeedbackSent(false);
   }
 
-  return <div className="tutor-layout"><aside className="card tutor-sidebar"><div className="section-header"><h2>Conversations</h2><button className="btn secondary" onClick={newConversation}>New</button></div>{conversations.length ? <div className="tutor-history">{conversations.map((conversation) => <div className="tutor-history-row" key={conversation.id}><button onClick={() => openConversation(conversation)}>{conversation.title}</button><button className="tutor-delete" aria-label="Delete conversation" onClick={() => deleteConversation(conversation.id)}>×</button></div>)}</div> : <p className="muted">No saved conversations.</p>}</aside><section className="card tutor-panel"><div className="tutor-controls"><div className="field"><label htmlFor="mode">Tutor mode</label><select id="mode" value={mode} onChange={(event) => setMode(event.target.value as (typeof modes)[number][0])}>{modes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><div className="field"><label htmlFor="course">Course context</label><select id="course" value={courseId} onChange={(event) => setCourseId(event.target.value)}><option value="">General learning context</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></div></div><div className="tutor-messages" aria-live="polite">{messages.length ? messages.map((item) => <article className={`tutor-message ${item.role.toLowerCase()}`} key={item.id}><strong>{item.role === "ASSISTANT" ? "Tumbuleke Academy AI Tutor" : "You"}</strong><p>{item.content}</p>{item.role === "ASSISTANT" && <button className="btn secondary" onClick={() => void navigator.clipboard.writeText(item.content)}>Copy</button>}</article>) : <div className="empty">Ask a question or choose a learning mode to begin.</div>}</div>{error && <p className="notice error">{error}</p>}<div className="tutor-composer"><label className="field"><span>Message</span><textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={4000} placeholder="What would you like to learn?" /></label><button className="btn" disabled={loading || !message.trim()} onClick={() => void sendMessage()}>{loading ? "Thinking..." : "Send"}</button></div></section></div>;
+  return <div className="tutor-layout">
+    <aside className="card tutor-sidebar">
+      <div className="section-header"><h2>Conversations</h2><button className="btn secondary" onClick={newConversation}>New</button></div>
+      {conversations.length ? <div className="tutor-history">{conversations.map((conversation) => <div className="tutor-history-row" key={conversation.id}>
+        <button onClick={() => openConversation(conversation)}>{conversation.title}</button>
+        <button className="tutor-delete" aria-label="Delete conversation" onClick={() => void deleteConversation(conversation.id)}>×</button>
+      </div>)}</div> : <p className="muted">No saved conversations.</p>}
+    </aside>
+    <section className="card tutor-panel">
+      <div className="tutor-controls">
+        <div className="field"><label htmlFor="mode">Tutor mode</label><select id="mode" value={mode} onChange={(event) => setMode(event.target.value as TutorMode)}>{modes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+        <div className="field"><label htmlFor="course">Course context</label><select id="course" value={courseId} onChange={(event) => setCourseId(event.target.value)}><option value="">General learning context</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></div>
+      </div>
+      <div className="tutor-messages" aria-live="polite">
+        {messages.length ? messages.map((item) => <article className={`tutor-message ${item.role.toLowerCase()}`} key={item.id}>
+          <strong>{item.role === "ASSISTANT" ? "Tumbuleke Academy AI Tutor" : "You"}</strong>
+          {item.role === "ASSISTANT" ? <ReactMarkdown>{item.content}</ReactMarkdown> : <p>{item.content}</p>}
+          {item.role === "ASSISTANT" && <button className="btn secondary" onClick={() => void navigator.clipboard.writeText(item.content)}>Copy</button>}
+          {item.role === "ASSISTANT" && conversationId && <div className="header-actions"><button className="btn secondary" disabled={feedbackSent} onClick={() => void sendFeedback(true)}>Helpful</button><button className="btn secondary" disabled={feedbackSent} onClick={() => void sendFeedback(false)}>Not helpful</button></div>}
+        </article>) : <div className="empty">Ask a question or choose a learning mode to begin.</div>}
+      </div>
+      {error && <p className="notice error">{error}</p>}
+      <div className="tutor-composer">
+        <label className="field"><span>Message</span><textarea value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Ask your learning question..." /></label>
+        <button className="btn" onClick={() => void sendMessage()} disabled={loading || !message.trim()}>{loading ? "Thinking..." : "Send"}</button>
+      </div>
+      <p className="muted">AI-generated learning support can be wrong. Quiz practice is not an official assessment.</p>
+    </section>
+  </div>;
 }
