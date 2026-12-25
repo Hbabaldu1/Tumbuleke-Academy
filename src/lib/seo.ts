@@ -4,20 +4,25 @@ const fallbackOrigin = "http://localhost:3000";
 
 export function siteUrl(path = "/") {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  let origin = fallbackOrigin;
-  if (configured) {
-    try {
-      const parsed = new URL(configured);
-      if (parsed.protocol === "https:" || process.env.NODE_ENV !== "production") origin = parsed.origin;
-    } catch {
-      // Invalid owner configuration must not create malformed canonical URLs.
+  if (!configured) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("NEXT_PUBLIC_SITE_URL must be configured with the verified HTTPS production domain.");
     }
+    return new URL(path.startsWith("/") ? path : "/" + path, fallbackOrigin).toString();
   }
-  return new URL(path.startsWith("/") ? path : `/${path}`, origin).toString();
-}
 
-export function absoluteUrl(path: string) {
-  return siteUrl(path);
+  let origin: string;
+  try {
+    const parsed = new URL(configured);
+    if (process.env.NODE_ENV === "production" && parsed.protocol !== "https:") {
+      throw new Error("NEXT_PUBLIC_SITE_URL must use HTTPS in production.");
+    }
+    origin = parsed.origin;
+  } catch {
+    if (process.env.NODE_ENV === "production") throw new Error("NEXT_PUBLIC_SITE_URL must be a valid production URL.");
+    origin = fallbackOrigin;
+  }
+  return new URL(path.startsWith("/") ? path : "/" + path, origin).toString();
 }
 
 export function createMetadata(input: {
@@ -60,7 +65,7 @@ export function slugify(value: string) {
 }
 
 export function courseSlug(title: string, id: string) {
-  return `${slugify(title) || "course"}-${id}`;
+  return (slugify(title) || "course") + "-" + id;
 }
 
 export function safeJsonLd(value: unknown) {
