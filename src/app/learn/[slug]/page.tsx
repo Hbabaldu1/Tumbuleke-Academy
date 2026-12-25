@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const canonicalSlug = courseSlug(course.title, course.id);
   const description = (course.description || ("Explore " + course.title + " at Tumbuleke Academy.")).slice(0, 160);
   return createMetadata({
-    title: course.title,
+    title: course.title + " | Tumbuleke Academy",
     description,
     path: "/learn/" + canonicalSlug,
   });
