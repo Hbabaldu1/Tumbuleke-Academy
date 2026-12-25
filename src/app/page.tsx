@@ -9,7 +9,14 @@ export const metadata: Metadata = createMetadata({
 });
 
 export default function Home() {
-  const structuredData = {\n    "@context": "https://schema.org",\n    "@graph": [\n      { "@type": "Organization", name: "Tumbuleke Academy", url: siteUrl("/") },\n      { "@type": "WebSite", name: "Tumbuleke Academy", url: siteUrl("/") },\n    ],\n  };\n  return <main className="shell">
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", name: "Tumbuleke Academy", url: siteUrl("/") },
+      { "@type": "WebSite", name: "Tumbuleke Academy", url: siteUrl("/") },
+    ],
+  };
+  return <main className="shell">
     <header className="site-header">
       <Link className="brand" href="/"><span className="brand-mark">TA</span><span>Tumbuleke Academy</span></Link>
       <nav className="header-actions" aria-label="Main navigation">
@@ -29,6 +36,7 @@ export default function Home() {
       <article className="card"><h3>Student dashboard</h3><p>Access your account, enrolments and recorded learning activity after registration.</p><Link href="/register">Create an account</Link></article>
       <article className="card"><h3>AI Tutor support</h3><p>Use AI-assisted explanations and practice as a supplement to your learning materials.</p><Link href="/ai-tutor">About the AI Tutor</Link></article>
     </div></section>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }} />\n    <footer className="section"><nav aria-label="Footer navigation"><Link href="/about">About</Link> · <Link href="/contact">Contact</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link></nav></footer>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }} />
+    <footer className="section"><nav aria-label="Footer navigation"><Link href="/about">About</Link> · <Link href="/contact">Contact</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link></nav></footer>
   </main>;
 }
