@@ -13,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/contact"), changeFrequency: "monthly" as const, priority: 0.5 },
     { url: absoluteUrl("/privacy"), changeFrequency: "yearly" as const, priority: 0.2 },
     { url: absoluteUrl("/terms"), changeFrequency: "yearly" as const, priority: 0.2 },
+    { url: absoluteUrl("/learning-methodology"), changeFrequency: "monthly" as const, priority: 0.6 },
+    { url: absoluteUrl("/ai-tutor"), changeFrequency: "monthly" as const, priority: 0.6 },
   ];
   const courses = await db.course.findMany({
     where: { status: "PUBLISHED" },
