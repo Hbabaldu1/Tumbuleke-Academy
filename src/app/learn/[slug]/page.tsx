@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { createMetadata, courseSlug, safeJsonLd, siteUrl } from "@/lib/seo";
 
-type Props = { params: Promise<{ slug: string }> };\n\nexport const dynamic = "force-dynamic";
+type Props = { params: Promise<{ slug: string }> };
+
+export const dynamic = "force-dynamic";
 
 async function getCourse(slug: string) {
   const id = slug.slice(slug.lastIndexOf("-") + 1);
@@ -38,7 +40,8 @@ export default async function PublicCoursePage({ params }: Props) {
   const canonicalSlug = courseSlug(course.title, course.id);
   if (slug !== canonicalSlug) redirect(`/learn/${canonicalSlug}`);
 
-  const objectives = (course.objectives ?? "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  const objectives = (course.objectives ?? "").split(/\r?
+/).map((item) => item.trim()).filter(Boolean);
   const modules = course.modules;
   const structuredData = {
     "@context": "https://schema.org",
