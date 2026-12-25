@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl("/")),
   title: {
     default: "Tumbuleke Academy | Online Learning and Digital Skills",
-    template: "%s | Tumbuleke Academy",
+    template: "%s",
   },
   description: "Discover online learning opportunities, explore published courses and build your learning journey with Tumbuleke Academy.",
   applicationName: "Tumbuleke Academy",
