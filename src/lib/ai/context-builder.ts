@@ -16,7 +16,7 @@ export async function buildTutorContext(userId: string, courseId?: string, quest
   if (courseId && !selectedEnrollment) throw new Error("Course access denied.");
 
   let materials: Array<{ title: string; content: string; lesson: string; sourceUri: string | null; score: number }> = [];
-  let course: typeof selectedEnrollment.course | null = null;
+  let course: NonNullable<typeof selectedEnrollment>["course"] | null = null;
   if (selectedEnrollment) {
     course = selectedEnrollment.course;
     materials = await retrievePublishedCourseMaterials(selectedEnrollment.courseId, question);
