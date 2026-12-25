@@ -6,8 +6,8 @@ Phase 1 student management, authentication, onboarding, course enrollment and ad
 
 - Next.js App Router and React
 - TypeScript
-- Prisma ORM
-- SQLite for development
+- Prisma ORM 6.19
+- PostgreSQL (development, staging and production)
 - bcrypt password hashing
 - Database-backed opaque sessions
 - Zod validation
@@ -38,25 +38,27 @@ Phase 1 student management, authentication, onboarding, course enrollment and ad
 ### Phase 3 limitations
 
 - The current course model does not include dedicated SEO title/description fields; metadata uses verified course title and description.
-- Blog/article publishing and article schema are not implemented in this phase; the keyword map is documented in `docs/seo-keyword-map.md`.
+- Blog/article publishing and article schema are not implemented yet.
 - There is no verified public contact email or phone number in the project, so the contact page directs account holders to existing support pathways rather than inventing contact details.
 - Social sharing metadata is present, but a branded Open Graph image has not been supplied.
 - Lighthouse/PageSpeed measurements require a deployed, reachable production URL and were not measured as part of this repository change.
 
-## Setup
+## PostgreSQL setup
 
-1. Install Node.js 20 or newer and pnpm 10.
-2. Copy `.env.example` to `.env` and replace every placeholder secret.
-3. Run `pnpm install`.
-4. Run `pnpm db:migrate` for development migrations.
-5. Run `pnpm db:seed`.
-6. Run `pnpm dev`.
+1. Provision a PostgreSQL database for each environment. Do not use SQLite files or share a production database with preview deployments.
+2. Copy `.env.example` to `.env`.
+3. Set `DATABASE_URL` to the application connection URL. A pooled URL is appropriate for serverless runtime traffic where the provider supports pooling.
+4. If the provider supplies a separate direct endpoint, set `DIRECT_URL` to that non-pooled URL. Prisma CLI operations prefer `DIRECT_URL`; otherwise they fall back to `DATABASE_URL`.
+5. Run `pnpm install`, then `pnpm db:generate`, then start the app with `pnpm dev`.
 
-For production, use `pnpm db:deploy` instead of `db:migrate`, back up the database first, and supply a persistent shared rate limiter.
+**Migration gate:** the committed migration history is still SQLite-specific. The schema provider is PostgreSQL, but `prisma/migrations/migration_lock.toml` still identifies SQLite and the existing SQL uses SQLite `DATETIME` definitions. Do not run `pnpm db:migrate` or `pnpm db:deploy` against a valuable PostgreSQL database until the migration baseline has been reconciled against the actual target database state. See `docs/postgresql-migration-assessment.md`. No migration has been marked applied or rewritten by this change.
+
+For production, use a reviewed, tested migration deployment step with `pnpm db:deploy` after the baseline gate is cleared. Back up the database and test restoration before applying schema changes.
 
 ## Environment
 
-- `DATABASE_URL`: SQLite or PostgreSQL connection URL.
+- `DATABASE_URL`: canonical PostgreSQL application connection URL.
+- `DIRECT_URL`: optional direct PostgreSQL connection URL for Prisma CLI migrations; falls back to `DATABASE_URL`.
 - `SESSION_SECRET`: at least 32 random characters.
 - `VERIFICATION_SECRET`: separate secret for phone OTP HMAC hashing.
 - `APP_URL`: public application origin / legacy application URL.
@@ -84,27 +86,22 @@ Never use a debug or development SMS adapter in production. Development delivery
 - `pnpm typecheck`: run TypeScript without emitting
 - `pnpm test`: run Vitest
 - `pnpm db:generate`: generate Prisma client
-- `pnpm db:migrate`: create/apply development migrations
-- `pnpm db:deploy`: apply committed migrations without creating new ones
+- `pnpm db:migrate`: create/apply development migrations (blocked until migration baseline reconciliation)
+- `pnpm db:deploy`: apply committed migrations without creating new ones (blocked until migration baseline reconciliation)
 - `pnpm db:seed`: seed the baseline course and optional administrator
 - `pnpm db:studio`: open Prisma Studio
+
+## Vercel deployment
+
+Configure variables separately for Development, Preview and Production in Project Settings → Environment Variables. Use a separate PostgreSQL database for each environment; never point Preview deployments at production. Set `DATABASE_URL` to the application connection URL and, where available, `DIRECT_URL` to the direct non-pooled migration endpoint. Mark credentials as sensitive and never print them in build logs. Vercel applies changed variables to new deployments, so redeploy after updates.
+
+Keep production migrations outside the application build and run them as a controlled release step only after backup, restoration testing and the PostgreSQL migration-baseline gate. A branch preview may use a disposable PostgreSQL database, but its migration history must first be made PostgreSQL-compatible. See the [Vercel environment variable documentation](https://vercel.com/docs/environment-variables) and [deployment environments](https://vercel.com/docs/deployments/environments).
 
 ## AI Tutor
 
 The authenticated tutor streams responses from Google's official `@google/genai` SDK on the server. Student prompts, owned conversations, active/completed course enrollment and published course materials are checked before generation. The Gemini key is read only from `GEMINI_API_KEY` and is not included in client bundles, page props or API responses.
 
 Tutor modes are Learn, Practice, Quiz, Explain, Revision and Study Plan. Generated quizzes are practice only and do not award Academy grades or certificates. Conversation history, model usage metadata and observed activity are stored in the Academy database.
-
-## Vercel Deployment
-
-1. Provision managed PostgreSQL with automated backups, point-in-time recovery and connection pooling. Do not deploy the local SQLite file as persistent Vercel storage.
-2. Configure all production variables in Vercel Project Settings, including `DATABASE_URL`, `SESSION_SECRET`, `VERIFICATION_SECRET`, `APP_URL`, `NEXT_PUBLIC_SITE_URL`, Twilio or Resend credentials, Upstash credentials, and `GEMINI_API_KEY`.
-3. Use unique random secrets of at least 32 characters. Never commit `.env`.
-4. Configure the deployment build to run `pnpm install --frozen-lockfile` and `pnpm build`.
-5. Apply committed database migrations from a controlled deployment step with `pnpm db:deploy`; back up and test restoration first.
-6. Configure a verified SMS provider before accepting registrations.
-7. Verify public pages, sitemap and robots output on the production domain.
-8. Add the production domain to Google Search Console and complete verification using `GOOGLE_SITE_VERIFICATION` if using the HTML-tag method.
 
 ## Security policy
 
@@ -116,6 +113,7 @@ Tutor modes are Learn, Practice, Quiz, Explain, Revision and Study Plan. Generat
 
 ## Known limitations
 
+- PostgreSQL operational connectivity and migration deployment have not yet been verified against an actual database.
 - Production SMS/email delivery must be configured with real credentials.
 - Profile photographs are modeled but upload storage and restrictions are not implemented.
 - Production shared rate limits require Upstash configuration.
