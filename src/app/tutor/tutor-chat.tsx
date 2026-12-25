@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { createElement, useEffect, useState, type ReactNode } from "react";
 
 type CourseOption = { id: string; title: string };
 type Message = { id: string; role: "USER" | "ASSISTANT" | "SYSTEM"; content: string };
@@ -12,6 +11,68 @@ const modes: Array<[TutorMode, string]> = [
   ["LEARN", "Learn"], ["PRACTICE", "Practice"], ["QUIZ", "Quiz"],
   ["EXPLAIN", "Explain"], ["REVISION", "Revision"], ["STUDY_PLAN", "Study plan"],
 ];
+
+function renderInline(text: string): ReactNode[] {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean).map((part, index) => {
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+}
+
+function MarkdownContent({ content }: { content: string }) {
+  const blocks: ReactNode[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  let code: string[] | null = null;
+  let codeLanguage = "";
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push(<p key={`p-${blocks.length}`}>{renderInline(paragraph.join(" "))}</p>);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list.length) blocks.push(<ul key={`ul-${blocks.length}`}>{list.map((item, index) => <li key={index}>{renderInline(item)}</li>)}</ul>);
+    list = [];
+  };
+
+  for (const line of content.split(/\r?\n/)) {
+    if (code) {
+      if (line.startsWith("```")) {
+        blocks.push(<pre key={`code-${blocks.length}`}><code className={codeLanguage ? `language-${codeLanguage}` : undefined}>{code.join("\n")}</code></pre>);
+        code = null;
+        codeLanguage = "";
+      } else code.push(line);
+      continue;
+    }
+    if (line.startsWith("```")) {
+      flushParagraph();
+      flushList();
+      code = [];
+      codeLanguage = line.slice(3).trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push(createElement(`h${heading[1].length}`, { key: `h-${blocks.length}` }, ...renderInline(heading[2])));
+    } else if (/^\s*[-*]\s+/.test(line)) {
+      flushParagraph();
+      list.push(line.replace(/^\s*[-*]\s+/, ""));
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else {
+      flushList();
+      paragraph.push(line);
+    }
+  }
+  flushParagraph();
+  flushList();
+  if (code) blocks.push(<pre key={`code-${blocks.length}`}><code>{code.join("\n")}</code></pre>);
+  return <>{blocks}</>;
+}
 
 export default function TutorChat({ courses }: { courses: CourseOption[] }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -148,7 +209,7 @@ export default function TutorChat({ courses }: { courses: CourseOption[] }) {
       <div className="tutor-messages" aria-live="polite">
         {messages.length ? messages.map((item) => <article className={`tutor-message ${item.role.toLowerCase()}`} key={item.id}>
           <strong>{item.role === "ASSISTANT" ? "Tumbuleke Academy AI Tutor" : "You"}</strong>
-          {item.role === "ASSISTANT" ? <ReactMarkdown>{item.content}</ReactMarkdown> : <p>{item.content}</p>}
+          {item.role === "ASSISTANT" ? <MarkdownContent content={item.content} /> : <p>{item.content}</p>}
           {item.role === "ASSISTANT" && <button className="btn secondary" onClick={() => void navigator.clipboard.writeText(item.content)}>Copy</button>}
           {item.role === "ASSISTANT" && conversationId && <div className="header-actions"><button className="btn secondary" disabled={feedbackSent} onClick={() => void sendFeedback(true)}>Helpful</button><button className="btn secondary" disabled={feedbackSent} onClick={() => void sendFeedback(false)}>Not helpful</button></div>}
         </article>) : <div className="empty">Ask a question or choose a learning mode to begin.</div>}

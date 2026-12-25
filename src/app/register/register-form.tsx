@@ -10,7 +10,7 @@ export default function RegisterForm() {
     formData: FormData,
   ): Promise<RegistrationActionState> => registerAction(previousState, formData);
   const [result, action, pending] = useActionState<RegistrationActionState, FormData>(submitRegistration, initialRegistrationActionState);
-  return <form className="form-card" action={action}><h1>Create your student account</h1><p className="muted">Fields marked as such are optional where indicated.</p>{result.status === "error" && <p className="notice error">{result.message}</p>}<div className="form-grid">
+  return <form className="form-card" action={action}><h1>Create your student account</h1><p className="muted">Fields marked as such are optional where indicated.</p>{result.status === "error" && <><p className="notice error">{result.message}</p>{result.fieldErrors && <ul className="notice error">{Object.entries(result.fieldErrors).map(([field, messages]) => <li key={field}><strong>{field}:</strong> {messages.join("; ")}</li>)}</ul>}</>}<div className="form-grid">
   <div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" required /></div>
   <div className="field"><label htmlFor="middleName">Middle name (optional)</label><input id="middleName" name="middleName" /></div>
   <div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" required /></div>
