@@ -18,15 +18,15 @@ Tumbuleke Academy: student management, authentication, onboarding, course enrolm
 1. Install Node.js 20 or newer and pnpm 10.
 2. Copy `.env.example` to `.env` and replace every placeholder secret.
 3. Run `pnpm install`.
-4. Run `pnpm db:migrate` for development migrations.
-5. Run `pnpm db:seed`.
+4. First resolve the Prisma schema versus migration-provider mismatch documented below. Do not run database migrations or seed commands until the provider is reconciled.
+5. After the database setup is reviewed and migrated safely, run `pnpm db:seed` if appropriate.
 6. Run `pnpm dev`.
 
 For production, use `pnpm db:deploy` instead of `db:migrate`, back up the database first, and supply a persistent shared rate limiter.
 
 ## Environment
 
-- `DATABASE_URL`: SQLite or PostgreSQL connection URL.
+- `DATABASE_URL`: connection URL for the provider selected after resolving the current SQLite/PostgreSQL schema and migration mismatch.
 - `SESSION_SECRET`: at least 32 random characters.
 - `VERIFICATION_SECRET`: separate secret for phone OTP HMAC hashing.
 - `APP_URL`: application origin used by existing account workflows.
