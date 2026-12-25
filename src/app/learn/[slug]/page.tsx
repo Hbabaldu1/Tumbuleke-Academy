@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { createMetadata, courseSlug, safeJsonLd, siteUrl } from "@/lib/seo";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }> };\n\nexport const dynamic = "force-dynamic";
 
 async function getCourse(slug: string) {
   const id = slug.slice(slug.lastIndexOf("-") + 1);
