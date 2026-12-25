@@ -23,7 +23,7 @@ Phase 1 student management, authentication, onboarding, course enrollment and ad
 - Public course catalogue: `/courses`. Course details use descriptive title/course-code slugs at `/courses/[slug]`.
 - Course slugs are deterministic from the title and unique course code; if a title changes, the prior course-code URL resolves to a permanent redirect to the current slug.
 - Only published modules and lessons appear in public course outlines. Course materials, enrolments, tutor conversations and student records remain behind existing authorization.
-- Public informational pages include About, FAQ, Contact and Terms. The existing Privacy page remains available.
+- Public informational pages include About, FAQ, Contact, Terms, Learning Methodology and the AI Tutor overview. The existing Privacy page remains available.
 - Private application routes and API routes receive `X-Robots-Tag: noindex, nofollow, noarchive` through middleware.
 - Structured data is emitted for the organization and website on the homepage and for published course detail pages. JSON-LD serialization escapes script-sensitive characters.
 - The public pages use only existing Academy facts and do not claim accreditations, partnerships, ratings, testimonials or outcomes.
@@ -38,7 +38,7 @@ Phase 1 student management, authentication, onboarding, course enrollment and ad
 ### Phase 3 limitations
 
 - The current course model does not include dedicated SEO title/description fields; metadata uses verified course title and description.
-- Blog/article publishing and article schema are not implemented in this phase.
+- Blog/article publishing and article schema are not implemented in this phase; the keyword map is documented in `docs/seo-keyword-map.md`.
 - There is no verified public contact email or phone number in the project, so the contact page directs account holders to existing support pathways rather than inventing contact details.
 - Social sharing metadata is present, but a branded Open Graph image has not been supplied.
 - Lighthouse/PageSpeed measurements require a deployed, reachable production URL and were not measured as part of this repository change.
