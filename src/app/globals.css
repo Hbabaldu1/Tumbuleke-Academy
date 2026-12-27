@@ -77,3 +77,18 @@ table { width:100%; border-collapse:collapse; } th, td { padding:12px 14px; text
 .tutor-composer textarea { min-height:84px; }.tutor-composer .btn { height:44px; }
 @media (max-width:900px) { .auth-layout { grid-template-columns:1fr; } .auth-aside { min-height:280px; padding:40px 24px; } .auth-aside h1 { font-size:38px; } .hero { grid-template-columns:1fr; margin-top:20px; } .hero h1 { font-size:42px; } .app-layout { grid-template-columns:1fr; } .sidebar { position:fixed; z-index:20; bottom:0; width:100%; height:68px; padding:8px 12px; } .sidebar > a, .sidebar > p { display:none; } .sidebar nav { margin:0; flex-direction:row; justify-content:space-around; } .sidebar nav a { font-size:12px; padding:10px 6px; } .app-main { padding-bottom:68px; } .stats-grid, .card-grid { grid-template-columns:1fr 1fr; } .tutor-layout { grid-template-columns:1fr; } .tutor-sidebar { height:auto; max-height:240px; } .tutor-panel { min-height:620px; } }
 @media (max-width:620px) { .form-grid, .stats-grid, .card-grid { grid-template-columns:1fr; } .field.full { grid-column:auto; } .site-header { padding:0 16px; } .hero { padding:24px 16px; } .hero h1 { font-size:38px; } .content { padding:20px 16px 88px; } .app-topbar { padding:0 16px; } .page-heading { gap:12px; } }
+
+
+/* Keyboard focus and motion preferences */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #145c3a;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

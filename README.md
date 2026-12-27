@@ -1,13 +1,13 @@
 # Tumbuleke Academy
 
-Phase 1 student management, authentication, onboarding, course enrollment and administration.
+Tumbuleke Academy: student management, authentication, onboarding, course enrolment, administration and public course discovery.
 
 ## Stack
 
 - Next.js App Router and React
 - TypeScript
 - Prisma ORM
-- SQLite for development
+- SQLite for development (current migration history and migration lock target SQLite).
 - bcrypt password hashing
 - Database-backed opaque sessions
 - Zod validation
@@ -18,18 +18,21 @@ Phase 1 student management, authentication, onboarding, course enrollment and ad
 1. Install Node.js 20 or newer and pnpm 10.
 2. Copy `.env.example` to `.env` and replace every placeholder secret.
 3. Run `pnpm install`.
-4. Run `pnpm db:migrate` for development migrations.
-5. Run `pnpm db:seed`.
+4. First resolve the Prisma schema versus migration-provider mismatch documented below. Do not run database migrations or seed commands until the provider is reconciled.
+5. After the database setup is reviewed and migrated safely, run `pnpm db:seed` if appropriate.
 6. Run `pnpm dev`.
 
 For production, use `pnpm db:deploy` instead of `db:migrate`, back up the database first, and supply a persistent shared rate limiter.
 
 ## Environment
 
-- `DATABASE_URL`: SQLite or PostgreSQL connection URL.
+- `DATABASE_URL`: connection URL for the provider selected after resolving the current SQLite/PostgreSQL schema and migration mismatch.
 - `SESSION_SECRET`: at least 32 random characters.
 - `VERIFICATION_SECRET`: separate secret for phone OTP HMAC hashing.
-- `APP_URL`: public application origin.
+- `APP_URL`: application origin used by existing account workflows.
+- `NEXT_PUBLIC_SITE_URL`: canonical public website origin used by metadata, sitemap and robots. Set this to the verified production domain; do not use a temporary preview deployment URL.
+- `GOOGLE_SITE_VERIFICATION`: optional Google Search Console HTML meta verification token.
+- `NEXT_PUBLIC_GA_MEASUREMENT_ID`: reserved GA4 configuration; analytics is not enabled until privacy consent and event handling are implemented.
 - `SMS_PROVIDER`: `development` locally or `twilio` in production.
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`: Twilio production SMS delivery.
 - `RESEND_API_KEY`, `MAIL_FROM`: optional production email recovery delivery.
@@ -76,7 +79,7 @@ Production request rate limiting requires `UPSTASH_REDIS_REST_URL` and `UPSTASH_
 6. Configure a verified SMS provider (`SMS_PROVIDER=twilio`) before accepting registrations. For email recovery, configure `RESEND_API_KEY` and `MAIL_FROM`.
 7. Verify `/api/tutor` after deployment with an authenticated student and confirm streamed events, usage rows, and database connectivity. Never expose the Gemini key to browser code.
 
-Prisma currently targets SQLite for local development. PostgreSQL migration requires updating the Prisma datasource provider and generating/reviewing provider-specific migrations; export/import data only after a rehearsal against a restored backup. It is not performed automatically by this project.
+The migration history and `migration_lock.toml` target SQLite, but the current `prisma/schema.prisma` declares PostgreSQL. This is a provider mismatch and must be resolved before applying migrations or deploying. Do not run `db:migrate` or `db:deploy` against a production database until a reviewed provider-specific migration, backup and restore rehearsal are complete. Phase 3 does not convert the database or alter existing records.
 
 ## Security policy
 
@@ -91,7 +94,7 @@ Prisma currently targets SQLite for local development. PostgreSQL migration requ
 
 ## Database and production migration
 
-SQLite remains the development database. PostgreSQL is recommended for production if the deployment uses multiple application instances or concurrent writes. Before a PostgreSQL migration, run a reviewed schema migration, provision backups and point-in-time recovery, test restoration, and configure connection pooling. Do not introduce PostgreSQL or migrate data automatically.
+Database provider configuration is currently inconsistent: historical migrations and the migration lock are SQLite, while the Prisma schema declares PostgreSQL. Treat migration and deployment as blocked until this is reconciled in a separate reviewed database change.
 
 ## Known limitations
 
@@ -103,3 +106,13 @@ SQLite remains the development database. PostgreSQL is recommended for productio
 - Tutor output is streamed, but usage/error analytics are aggregate counters and do not provide cost estimates beyond reported token counts.
 - Daily/monthly database counts and shared rate limits guard quota use; deployment must configure Upstash for multi-instance production operation.
 - The Prisma provider remains SQLite until an explicit reviewed PostgreSQL migration is performed.
+
+
+## Phase 3 SEO
+
+- Public course discovery is available at `/learn`; public course detail pages use `/learn/<descriptive-title>-<stable-course-id>`.
+- Canonical URLs, Open Graph/Twitter metadata and JSON-LD are generated from `src/lib/seo.ts`.
+- `robots.txt` and `sitemap.xml` are generated by the App Router. Only published courses are included; private application paths are excluded.
+- Set `NEXT_PUBLIC_SITE_URL` to the verified production origin before deployment. If it is unset, canonical URLs use localhost and must not be submitted to search engines.
+- Set `GOOGLE_SITE_VERIFICATION` only after receiving the actual Search Console token. Search Console and GA4 are not connected automatically.
+- The blog/CMS and privacy-consented analytics event pipeline remain future work. See `docs/SEO-KEYWORD-MAP.md` for the initial intent map.
